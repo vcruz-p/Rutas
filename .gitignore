@@ -2,9 +2,6 @@
 # Build artifacts
 dist/
 build/
-*.css
-*.js
-*.html
 
 # Dependencies
 node_modules/
@@ -14,18 +11,13 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
-
-# Virtual environments
-venv/
+.pytest_cache/
+.mypy_cache/
 .venv/
+venv/
 .env
 .env.local
-
-# Editors
-.vscode/
-.idea/
-*.swp
-*.swo
+*.env.*
 
 # Logs
 *.log
@@ -34,6 +26,13 @@ venv/
 coverage/
 htmlcov/
 .coverage
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
 
 # OS
 .DS_Store
@@ -58,4 +57,8 @@ Thumbs.db
 *.Z
 *.lz
 *.lzo
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.tar.zst
 ```

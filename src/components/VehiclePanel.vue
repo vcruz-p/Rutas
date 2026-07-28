@@ -28,6 +28,13 @@
         </div>
       </div>
       <div class="form-group">
+        <label>Asignar a usuario (opcional)</label>
+        <select v-model="newVehicle.user_id" class="input" @focus="loadUsers">
+          <option :value="null">-- Sin asignar (global) --</option>
+          <option v-for="u in users" :key="u.id" :value="u.id">{{ u.full_name || u.email }} ({{ u.role === 'admin' ? 'Admin' : 'Cliente' }})</option>
+        </select>
+      </div>
+      <div class="form-group">
         <label>ID Tracker (opcional)</label>
         <input v-model="newVehicle.tracker_id" type="text" class="input" placeholder="ID del dispositivo GPS tracker" />
       </div>
@@ -63,6 +70,7 @@
         <div class="spec" v-if="selectedVehicle.tracker_id"><span class="spec-l">Tracker ID</span><span class="spec-v">{{ selectedVehicle.tracker_id }}</span></div>
         <div class="spec" v-if="selectedVehicle.phone_number"><span class="spec-l">Celular</span><span class="spec-v">{{ selectedVehicle.phone_number }}</span></div>
         <div class="spec" v-if="selectedVehicle.use_phone_gps"><span class="spec-l">GPS</span><span class="spec-v accent">Usando celular</span></div>
+        <div class="spec" v-if="selectedVehicle.user_id"><span class="spec-l">Asignado a</span><span class="spec-v">{{ getUserName(selectedVehicle.user_id) }}</span></div>
         <button class="btn-delete-vehicle" @click="deleteVehicle(selectedVehicle.id)" v-if="selectedVehicle.id" title="Eliminar vehiculo">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -84,7 +92,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useToast } from 'vue-toastification'
-import { saveVehicle as saveVehicleAuth, deleteVehicle as deleteVehicleAuth } from '../composables/useAuth'
+import { saveVehicle as saveVehicleAuth, deleteVehicle as deleteVehicleAuth, getAllUsers, UserProfile } from '../composables/useAuth'
 
 const toast = useToast()
 
@@ -100,11 +108,26 @@ const selectedVehicle = ref(props.modelValue?.selectedVehicle || null)
 const customConsumption = ref(props.modelValue?.customConsumption || null)
 const fuelPrice = ref(props.modelValue?.fuelPrice || 132)
 const showAddVehicle = ref(false)
-const newVehicle = ref({ name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false })
+const newVehicle = ref({ name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false, user_id: null as string | null })
+const users = ref<UserProfile[]>([])
+const isLoadingUsers = ref(false)
 
 const currentVehicle = computed(() => {
   return props.vehicles.find(v => v.id === selectedVehicleId.value) || null
 })
+
+async function loadUsers() {
+  if (users.value.length > 0) return // Ya cargados
+  isLoadingUsers.value = true
+  try {
+    users.value = await getAllUsers()
+  } catch (error) {
+    console.error('Error loading users:', error)
+    toast.error('Error al cargar usuarios')
+  } finally {
+    isLoadingUsers.value = false
+  }
+}
 
 watch(() => props.modelValue, (val) => {
   if (val) {
@@ -138,7 +161,7 @@ function onVehicleSelect() {
 
 function cancelAdd() {
   showAddVehicle.value = false
-  newVehicle.value = { name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false }
+  newVehicle.value = { name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false, user_id: null }
 }
 
 async function saveVehicle() {
@@ -153,7 +176,7 @@ async function saveVehicle() {
     selectedVehicleId.value = saved.id
     selectedVehicle.value = saved
     showAddVehicle.value = false
-    newVehicle.value = { name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false }
+    newVehicle.value = { name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false, user_id: null }
     toast.success('Vehículo guardado')
   } catch (error) {
     console.error('Error saving vehicle:', error)
@@ -177,6 +200,12 @@ async function deleteVehicle(id) {
     console.error('Error deleting vehicle:', error)
     toast.error('Error al eliminar vehículo: ' + (error as Error).message)
   }
+}
+
+function getUserName(userId: string): string {
+  const user = users.value.find(u => u.id === userId)
+  if (!user) return 'Usuario desconocido'
+  return user.full_name || user.email || 'Sin nombre'
 }
 </script>
 
