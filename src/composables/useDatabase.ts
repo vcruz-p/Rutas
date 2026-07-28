@@ -1,5 +1,4 @@
-import initSqlJs, { Database } from 'sql.js'
-import sqlWasm from 'sql.js/dist/sql-wasm.wasm?url'
+import { createPool, Pool, RowDataPacket, OkPacket } from 'mysql2/promise'
 
 interface Vehicle {
   id?: number
@@ -30,133 +29,115 @@ interface RouteHistory {
   created_at?: string
 }
 
-let db: Database | null = null
-let dbReady = false
-let dbInitializing = false
+let pool: Pool | null = null
+let poolInitializing = false
 
-async function getDb(): Promise<Database> {
-  if (db) return db
+async function getPool(): Promise<Pool> {
+  if (pool) return pool
   
-  if (dbInitializing) {
-    // Esperar a que otra inicialización termine
-    while (dbInitializing && !db) {
+  if (poolInitializing) {
+    while (poolInitializing && !pool) {
       await new Promise(resolve => setTimeout(resolve, 100))
     }
-    if (db) return db
+    if (pool) return pool
   }
   
-  dbInitializing = true
+  poolInitializing = true
   
   try {
-    const SQL = await initSqlJs({
-      locateFile: () => sqlWasm
+    pool = createPool({
+      host: '192.168.2.28',
+      port: 3306,
+      user: 'root',
+      password: 'root',
+      database: 'route_tracker',
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0
     })
     
-    db = new SQL.Database()
+    console.log('Pool de MySQL inicializado correctamente')
     
-    console.log('Base de datos inicializada correctamente')
-    
-    // Crear tablas
-    db.run(`
-      CREATE TABLE IF NOT EXISTS vehicles (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        consumption REAL NOT NULL,
-        fuel_type TEXT NOT NULL,
-        tracker_id TEXT,
-        phone_number TEXT,
-        use_phone_gps INTEGER DEFAULT 0,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `)
-    
-    db.run(`
-      CREATE TABLE IF NOT EXISTS route_history (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        vehicle_id INTEGER,
-        vehicle_name TEXT NOT NULL,
-        origin_lat REAL NOT NULL,
-        origin_lng REAL NOT NULL,
-        origin_label TEXT,
-        dest_lat REAL NOT NULL,
-        dest_lng REAL NOT NULL,
-        dest_label TEXT,
-        waypoints TEXT,
-        distance_km REAL NOT NULL,
-        duration_seconds REAL NOT NULL,
-        fuel_consumed REAL NOT NULL,
-        fuel_price REAL NOT NULL,
-        total_cost REAL NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `)
-    
-    dbReady = true
-    return db
+    return pool
   } catch (error) {
-    console.error('Error fatal al inicializar la base de datos:', error)
-    dbInitializing = false
+    console.error('Error fatal al inicializar el pool de MySQL:', error)
+    poolInitializing = false
     throw error
   } finally {
-    dbInitializing = false
+    poolInitializing = false
   }
 }
 
 export async function loadVehicles(): Promise<Vehicle[]> {
-  const database = await getDb()
-  const result = database.exec('SELECT * FROM vehicles ORDER BY created_at DESC')
-  if (!result.length) return []
+  const pool = await getPool()
+  const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM vehicles ORDER BY created_at DESC')
   
-  const columns = result[0].columns
-  return result[0].values.map(row => {
-    const obj: any = {}
-    columns.forEach((col, i) => obj[col] = row[i])
-    return obj as Vehicle
-  })
+  return rows.map(row => ({
+    id: row.id,
+    name: row.name,
+    consumption: row.consumption,
+    fuelType: row.fuel_type,
+    tracker_id: row.tracker_id,
+    phone_number: row.phone_number,
+    use_phone_gps: row.use_phone_gps === 1
+  }))
 }
 
 export async function saveVehicle(vehicle: Vehicle): Promise<Vehicle & { id: number }> {
-  const database = await getDb()
-  database.run(
+  const pool = await getPool()
+  const [result] = await pool.query<OkPacket>(
     'INSERT INTO vehicles (name, consumption, fuel_type, tracker_id, phone_number, use_phone_gps) VALUES (?, ?, ?, ?, ?, ?)',
     [vehicle.name, vehicle.consumption, vehicle.fuelType, vehicle.tracker_id || null, vehicle.phone_number || null, vehicle.use_phone_gps ? 1 : 0]
   )
   
-  const result = database.exec('SELECT last_insert_rowid() as id')
-  const id = result[0].values[0][0] as number
-  
-  const vehicleData = { ...vehicle, id }
+  const id = result.insertId
+  const vehicleData = { ...vehicle, id } as Vehicle & { id: number }
   return vehicleData
 }
 
 export async function deleteVehicle(id: number): Promise<void> {
-  const database = await getDb()
-  database.run('DELETE FROM vehicles WHERE id = ?', [id])
+  const pool = await getPool()
+  await pool.query('DELETE FROM vehicles WHERE id = ?', [id])
 }
 
 export async function loadRouteHistory(): Promise<RouteHistory[]> {
-  const database = await getDb()
-  const result = database.exec('SELECT * FROM route_history ORDER BY created_at DESC LIMIT 50')
-  if (!result.length) return []
+  const pool = await getPool()
+  const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM route_history ORDER BY created_at DESC LIMIT 50')
   
-  const columns = result[0].columns
-  return result[0].values.map(row => {
-    const obj: any = {}
-    columns.forEach((col, i) => obj[col] = row[i])
+  return rows.map(row => {
+    const route: RouteHistory = {
+      id: row.id,
+      vehicle_id: row.vehicle_id,
+      vehicle_name: row.vehicle_name,
+      origin_lat: row.origin_lat,
+      origin_lng: row.origin_lng,
+      origin_label: row.origin_label,
+      dest_lat: row.dest_lat,
+      dest_lng: row.dest_lng,
+      dest_label: row.dest_label,
+      distance_km: row.distance_km,
+      duration_seconds: row.duration_seconds,
+      fuel_consumed: row.fuel_consumed,
+      fuel_price: row.fuel_price,
+      total_cost: row.total_cost,
+      created_at: row.created_at
+    }
+    
     // Parse waypoints from JSON string
-    if (obj.waypoints) {
+    if (row.waypoints) {
       try {
-        obj.waypoints = JSON.parse(obj.waypoints)
+        route.waypoints = typeof row.waypoints === 'string' ? JSON.parse(row.waypoints) : row.waypoints
       } catch (e) {
-        obj.waypoints = []
+        route.waypoints = []
       }
     }
-    return obj as RouteHistory
+    
+    return route
   })
 }
 
 export async function saveRoute(routeData: RouteHistory): Promise<void> {
-  const database = await getDb()
+  const pool = await getPool()
   
   console.log('Guardando ruta:', routeData)
   
@@ -175,49 +156,50 @@ export async function saveRoute(routeData: RouteHistory): Promise<void> {
   
   try {
     // Iniciar transacción explícita
-    database.run('BEGIN TRANSACTION')
+    const connection = await pool.getConnection()
     
-    database.run(
-      `INSERT INTO route_history (
-        vehicle_id, vehicle_name, origin_lat, origin_lng, origin_label,
-        dest_lat, dest_lng, dest_label, waypoints,
-        distance_km, duration_seconds, fuel_consumed, fuel_price, total_cost
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        routeData.vehicle_id ?? null,
-        routeData.vehicle_name,
-        routeData.origin_lat,
-        routeData.origin_lng,
-        routeData.origin_label ?? null,
-        routeData.dest_lat,
-        routeData.dest_lng,
-        routeData.dest_label ?? null,
-        waypointsJson,
-        routeData.distance_km,
-        routeData.duration_seconds ?? 0,
-        routeData.fuel_consumed ?? 0,
-        routeData.fuel_price ?? 0,
-        routeData.total_cost ?? 0
-      ]
-    )
-    
-    // Commit explícito
-    database.run('COMMIT')
-    
-    console.log('Ruta guardada exitosamente')
-  } catch (error) {
-    // Rollback en caso de error
     try {
-      database.run('ROLLBACK')
-    } catch (rollbackError) {
-      console.error('Error en rollback:', rollbackError)
+      await connection.beginTransaction()
+      
+      await connection.query(
+        `INSERT INTO route_history (
+          vehicle_id, vehicle_name, origin_lat, origin_lng, origin_label,
+          dest_lat, dest_lng, dest_label, waypoints,
+          distance_km, duration_seconds, fuel_consumed, fuel_price, total_cost
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          routeData.vehicle_id ?? null,
+          routeData.vehicle_name,
+          routeData.origin_lat,
+          routeData.origin_lng,
+          routeData.origin_label ?? null,
+          routeData.dest_lat,
+          routeData.dest_lng,
+          routeData.dest_label ?? null,
+          waypointsJson,
+          routeData.distance_km,
+          routeData.duration_seconds ?? 0,
+          routeData.fuel_consumed ?? 0,
+          routeData.fuel_price ?? 0,
+          routeData.total_cost ?? 0
+        ]
+      )
+      
+      await connection.commit()
+      console.log('Ruta guardada exitosamente')
+    } catch (error) {
+      await connection.rollback()
+      throw error
+    } finally {
+      connection.release()
     }
+  } catch (error) {
     console.error('Error al guardar la ruta:', error)
     throw error
   }
 }
 
 export async function deleteRoute(id: number): Promise<void> {
-  const database = await getDb()
-  database.run('DELETE FROM route_history WHERE id = ?', [id])
+  const pool = await getPool()
+  await pool.query('DELETE FROM route_history WHERE id = ?', [id])
 }

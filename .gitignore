@@ -1,5 +1,15 @@
 ```
-# Build artifacts
-dist/
-build/
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.local
+.env.*
+
+# Logs
+*.log
+
+# Database
+database.sql
 ```
