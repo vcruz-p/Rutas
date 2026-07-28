@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
-// import.meta.env may not be typed in the current TS config; cast to any to avoid TS errors
-const supabaseUrl = 'https://fsfsvnqhpwwewpyqafgo.supabase.co'
-const supabaseAnonKey = 'sb_publishable_nKhXbf_kBiOPoKrWRNBhMw_Qp23tf1b'
+// Use environment variables from .env file
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fsfsvnqhpwwewpyqafgo.supabase.co'
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_nKhXbf_kBiOPoKrWRNBhMw_Qp23tf1b'
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
@@ -50,13 +50,14 @@ export interface RouteHistory {
 // Auth functions
 export async function signIn(username: string, password: string) {
   // First, we need to get the email associated with this username from user_profiles
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('user_profiles')
     .select('email')
     .eq('username', username)
     .single()
   
-  if (!profile) {
+  if (profileError || !profile) {
+    console.error('Profile lookup error:', profileError)
     throw new Error('Usuario no encontrado')
   }
   
@@ -64,7 +65,10 @@ export async function signIn(username: string, password: string) {
     email: profile.email,
     password
   })
-  if (error) throw error
+  if (error) {
+    console.error('Sign in error:', error)
+    throw new Error('Contraseña incorrecta o usuario no válido')
+  }
   return data
 }
 

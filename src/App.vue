@@ -137,7 +137,7 @@ import { useToast } from 'vue-toastification'
 import L from 'leaflet'
 import { loadVehicles as loadVehiclesDb, loadRouteHistory as loadRouteHistoryDb, saveRoute as saveRouteDb, deleteRoute as deleteRouteDb } from './composables/useDatabase'
 import { useMap } from './composables/useMap'
-import { getCurrentUser, getUserProfile, UserProfile, isAdmin } from './composables/useAuth'
+import { getCurrentUser, getUserProfile, UserProfile, isAdmin, signOut } from './composables/useAuth'
 import WaypointsPanel from './components/WaypointsPanel.vue'
 import VehiclePanel from './components/VehiclePanel.vue'
 import ResultsPanel from './components/ResultsPanel.vue'
@@ -595,12 +595,19 @@ async function loadUserProfile() {
 }
 
 async function handleLogout() {
-  isAuthenticated.value = false
-  userProfile.value = null
-  userIsAdmin.value = false
-  vehicles.value = []
-  routeHistory.value = []
-  clearAllWaypoints()
+  try {
+    await signOut()
+    toast.info('Sesión cerrada')
+  } catch (e: any) {
+    console.error('Error al cerrar sesión:', e)
+  } finally {
+    isAuthenticated.value = false
+    userProfile.value = null
+    userIsAdmin.value = false
+    vehicles.value = []
+    routeHistory.value = []
+    clearAllWaypoints()
+  }
 }
 
 // ─── Lifecycle ─────────────────────────────────────────────────
