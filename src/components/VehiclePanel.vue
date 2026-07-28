@@ -21,7 +21,7 @@
         </div>
         <div class="form-group">
           <label>Combustible</label>
-          <select v-model="newVehicle.fuelType" class="input">
+          <select v-model="newVehicle.fuel_type" class="input">
             <option value="Gasolina">Gasolina</option>
             <option value="Diesel">Diesel</option>
           </select>
@@ -100,7 +100,7 @@ const selectedVehicle = ref(props.modelValue?.selectedVehicle || null)
 const customConsumption = ref(props.modelValue?.customConsumption || null)
 const fuelPrice = ref(props.modelValue?.fuelPrice || 132)
 const showAddVehicle = ref(false)
-const newVehicle = ref({ name: '', consumption: 12, fuelType: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false })
+const newVehicle = ref({ name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false })
 
 const currentVehicle = computed(() => {
   return props.vehicles.find(v => v.id === selectedVehicleId.value) || null
@@ -138,7 +138,7 @@ function onVehicleSelect() {
 
 function cancelAdd() {
   showAddVehicle.value = false
-  newVehicle.value = { name: '', consumption: 12, fuelType: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false }
+  newVehicle.value = { name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false }
 }
 
 async function saveVehicle() {
@@ -153,7 +153,7 @@ async function saveVehicle() {
     selectedVehicleId.value = saved.id
     selectedVehicle.value = saved
     showAddVehicle.value = false
-    newVehicle.value = { name: '', consumption: 12, fuelType: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false }
+    newVehicle.value = { name: '', consumption: 12, fuel_type: 'Gasolina', tracker_id: '', phone_number: '', use_phone_gps: false }
     toast.success('Vehículo guardado')
   } catch (error) {
     console.error('Error saving vehicle:', error)
