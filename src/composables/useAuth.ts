@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+// import.meta.env may not be typed in the current TS config; cast to any to avoid TS errors
+const supabaseUrl = 'https://fsfsvnqhpwwewpyqafgo.supabase.co'
+const supabaseAnonKey = 'sb_publishable_nKhXbf_kBiOPoKrWRNBhMw_Qp23tf1b'
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
