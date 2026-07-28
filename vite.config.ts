@@ -12,6 +12,9 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: {
       include: ['vue-toastification']
+    },
+    define: {
+      'process.env': env
     }
   }
 })
