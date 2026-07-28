@@ -84,7 +84,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useToast } from 'vue-toastification'
-import { saveVehicle as saveVehicleDb, deleteVehicle as deleteVehicleDb } from '../composables/useDatabase'
+import { saveVehicle as saveVehicleAuth, deleteVehicle as deleteVehicleAuth } from '../composables/useAuth'
 
 const toast = useToast()
 
@@ -148,7 +148,7 @@ async function saveVehicle() {
   }
 
   try {
-    const saved = await saveVehicleDb(newVehicle.value)
+    const saved = await saveVehicleAuth(newVehicle.value)
     emit('vehicles-changed')
     selectedVehicleId.value = saved.id
     selectedVehicle.value = saved
@@ -165,7 +165,7 @@ async function deleteVehicle(id) {
   if (!confirm('Eliminar este vehiculo?')) return
 
   try {
-    await deleteVehicleDb(id)
+    await deleteVehicleAuth(id)
     emit('vehicles-changed')
 
     if (selectedVehicleId.value === id) {

@@ -135,7 +135,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useToast } from 'vue-toastification'
 import L from 'leaflet'
-import { loadVehicles, loadRouteHistory, saveRoute, deleteRoute } from './composables/useDatabase'
+import { loadVehicles as loadVehiclesDb, loadRouteHistory as loadRouteHistoryDb, saveRoute as saveRouteDb, deleteRoute as deleteRouteDb } from './composables/useDatabase'
 import { useMap } from './composables/useMap'
 import { getCurrentUser, getUserProfile, UserProfile, isAdmin } from './composables/useAuth'
 import WaypointsPanel from './components/WaypointsPanel.vue'
@@ -206,7 +206,7 @@ async function loadAllVehicles() {
     // Si el usuario es admin, cargar todos los vehículos
     // Si es cliente, cargar solo los suyos
     const userId = userIsAdmin.value ? undefined : userProfile.value?.id
-    const data = await loadVehicles(userId)
+    const data = await loadVehiclesDb(userId)
     vehicles.value = data
     if (data.length > 0 && !vehicleState.value.selectedVehicleId) {
       vehicleState.value.selectedVehicleId = data[0].id
@@ -223,7 +223,7 @@ async function loadAllRouteHistory() {
     // Si el usuario es admin, cargar todo el historial
     // Si es cliente, cargar solo el suyo
     const userId = userIsAdmin.value ? undefined : userProfile.value?.id
-    const data = await loadRouteHistory(userId)
+    const data = await loadRouteHistoryDb(userId)
     routeHistory.value = data
   } catch (e) {
     console.error('Error loading route history:', e)
@@ -410,7 +410,7 @@ function viewRouteDetail(route) {
 
 async function deleteRouteItem(id) {
   try {
-    await deleteRoute(id)
+    await deleteRouteDb(id)
     routeHistory.value = routeHistory.value.filter(r => r.id !== id)
     if (selectedRouteId.value === id) {
       selectedRouteId.value = null
@@ -440,7 +440,7 @@ async function saveCurrentRoute() {
   const dest = waypoints.value[waypoints.value.length - 1]
 
   try {
-    await saveRoute({
+    await saveRouteDb({
       vehicle_id: vehicleState.value.selectedVehicle?.id || null,
       vehicle_name: vehicleState.value.selectedVehicle?.name || 'Sin vehiculo',
       origin_lat: origin.latlng.lat,
