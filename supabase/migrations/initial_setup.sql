@@ -106,12 +106,12 @@ DROP POLICY IF EXISTS "insert_vehicles" ON vehicles;
 DROP POLICY IF EXISTS "update_vehicles" ON vehicles;
 DROP POLICY IF EXISTS "delete_vehicles" ON vehicles;
 
+-- Admins ven todos los vehículos, clientes solo ven los suyos
 CREATE POLICY "select_vehicles" ON vehicles FOR SELECT
   TO authenticated
   USING (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   );
 
 CREATE POLICY "insert_vehicles" ON vehicles FOR INSERT
@@ -127,12 +127,10 @@ CREATE POLICY "update_vehicles" ON vehicles FOR UPDATE
   USING (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   )
   WITH CHECK (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   );
 
 CREATE POLICY "delete_vehicles" ON vehicles FOR DELETE
@@ -140,7 +138,6 @@ CREATE POLICY "delete_vehicles" ON vehicles FOR DELETE
   USING (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   );
 
 -- ============================================
@@ -150,12 +147,12 @@ DROP POLICY IF EXISTS "select_routes" ON route_history;
 DROP POLICY IF EXISTS "insert_routes" ON route_history;
 DROP POLICY IF EXISTS "delete_routes" ON route_history;
 
+-- Admins ven todas las rutas, clientes solo ven las suyas
 CREATE POLICY "select_routes" ON route_history FOR SELECT
   TO authenticated
   USING (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   );
 
 CREATE POLICY "insert_routes" ON route_history FOR INSERT
@@ -163,7 +160,6 @@ CREATE POLICY "insert_routes" ON route_history FOR INSERT
   WITH CHECK (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   );
 
 CREATE POLICY "delete_routes" ON route_history FOR DELETE
@@ -171,7 +167,6 @@ CREATE POLICY "delete_routes" ON route_history FOR DELETE
   USING (
     EXISTS (SELECT 1 FROM user_profiles WHERE id = auth.uid() AND role = 'admin')
     OR user_id = auth.uid()
-    OR user_id IS NULL
   );
 
 -- ============================================

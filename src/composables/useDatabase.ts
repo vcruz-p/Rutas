@@ -1,9 +1,10 @@
-import { supabase, Vehicle, RouteHistory } from './useAuth'
+import { supabase, Vehicle, RouteHistory, getUserProfile, getCurrentUser } from './useAuth'
 
 export async function loadVehicles(userId?: string): Promise<Vehicle[]> {
   let query = supabase.from('vehicles').select('*')
   
-  // If userId is provided and user is not admin, filter by user_id
+  // Si userId es proporcionado, filtrar por user_id (para clientes)
+  // Si no se proporciona userId, el admin ve todos los vehículos
   if (userId) {
     query = query.eq('user_id', userId)
   }
@@ -16,6 +17,13 @@ export async function loadVehicles(userId?: string): Promise<Vehicle[]> {
 }
 
 export async function saveVehicle(vehicle: Omit<Vehicle, 'id' | 'created_at'> & { id?: number }): Promise<Vehicle & { id: number }> {
+  const user = await getCurrentUser()
+  if (!user) throw new Error('No authenticated user')
+  
+  // Verificar si el usuario es admin
+  const profile = await getUserProfile(user.id)
+  const isAdmin = profile?.role === 'admin'
+  
   // Convert number id to string if present for Supabase compatibility
   const vehicleData = {
     name: vehicle.name,
@@ -23,12 +31,21 @@ export async function saveVehicle(vehicle: Omit<Vehicle, 'id' | 'created_at'> & 
     fuel_type: vehicle.fuelType,
     tracker_id: vehicle.tracker_id || null,
     phone_number: vehicle.phone_number || null,
-    use_phone_gps: vehicle.use_phone_gps ?? false
+    use_phone_gps: vehicle.use_phone_gps ?? false,
+    // Si es admin y no se especifica user_id, permitir que sea null (vehículo global)
+    // Si es cliente, siempre asignar su user_id
+    user_id: vehicle.user_id || (isAdmin ? null : user.id)
   } as any
   
   let result
   if (vehicle.id) {
-    // Update existing - convert id to string for Supabase
+    // Update existing - verificar permisos
+    const existingVehicle = await supabase.from('vehicles').select('user_id').eq('id', String(vehicle.id)).single()
+    
+    if (existingVehicle.data && !isAdmin && existingVehicle.data.user_id !== user.id) {
+      throw new Error('No tienes permiso para editar este vehículo')
+    }
+    
     const { data, error } = await supabase
       .from('vehicles')
       .update({
@@ -42,7 +59,7 @@ export async function saveVehicle(vehicle: Omit<Vehicle, 'id' | 'created_at'> & 
     if (error) throw error
     result = data
   } else {
-    // Insert new - will get user_id from auth context in useAuth
+    // Insert new
     const { data, error } = await supabase
       .from('vehicles')
       .insert(vehicleData)
@@ -58,6 +75,21 @@ export async function saveVehicle(vehicle: Omit<Vehicle, 'id' | 'created_at'> & 
 }
 
 export async function deleteVehicle(id: number): Promise<void> {
+  const user = await getCurrentUser()
+  if (!user) throw new Error('No authenticated user')
+  
+  // Verificar si el usuario es admin
+  const profile = await getUserProfile(user.id)
+  const isAdmin = profile?.role === 'admin'
+  
+  // Si no es admin, verificar que el vehículo le pertenezca
+  if (!isAdmin) {
+    const vehicle = await supabase.from('vehicles').select('user_id').eq('id', String(id)).single()
+    if (vehicle.data && vehicle.data.user_id !== user.id) {
+      throw new Error('No tienes permiso para eliminar este vehículo')
+    }
+  }
+  
   const { error } = await supabase
     .from('vehicles')
     .delete()
@@ -69,7 +101,8 @@ export async function deleteVehicle(id: number): Promise<void> {
 export async function loadRouteHistory(userId?: string): Promise<RouteHistory[]> {
   let query = supabase.from('route_history').select('*')
   
-  // If userId is provided, filter by user_id
+  // Si userId es proporcionado, filtrar por user_id (para clientes)
+  // Si no se proporciona userId, el admin ve todo el historial
   if (userId) {
     query = query.eq('user_id', userId)
   }
@@ -89,6 +122,13 @@ export async function loadRouteHistory(userId?: string): Promise<RouteHistory[]>
 }
 
 export async function saveRoute(routeData: Omit<RouteHistory, 'id' | 'created_at'> & { id?: number }): Promise<void> {
+  const user = await getCurrentUser()
+  if (!user) throw new Error('No authenticated user')
+  
+  // Verificar si el usuario es admin
+  const profile = await getUserProfile(user.id)
+  const isAdmin = profile?.role === 'admin'
+  
   const route = {
     vehicle_id: routeData.vehicle_id ? String(routeData.vehicle_id) : null,
     vehicle_name: routeData.vehicle_name,
@@ -103,11 +143,21 @@ export async function saveRoute(routeData: Omit<RouteHistory, 'id' | 'created_at
     duration_seconds: routeData.duration_seconds ?? 0,
     fuel_consumed: routeData.fuel_consumed ?? 0,
     fuel_price: routeData.fuel_price ?? 0,
-    total_cost: routeData.total_cost ?? 0
+    total_cost: routeData.total_cost ?? 0,
+    // Si es admin y no se especifica user_id, permitir que sea null (ruta global)
+    // Si es cliente, siempre asignar su user_id
+    user_id: routeData.user_id || (isAdmin ? null : user.id)
   }
   
   if (routeData.id) {
-    // Update existing - convert id to string for Supabase
+    // Update existing - verificar permisos
+    if (!isAdmin) {
+      const existingRoute = await supabase.from('route_history').select('user_id').eq('id', String(routeData.id)).single()
+      if (existingRoute.data && existingRoute.data.user_id !== user.id) {
+        throw new Error('No tienes permiso para editar esta ruta')
+      }
+    }
+    
     const { error } = await supabase
       .from('route_history')
       .update(route)
@@ -125,6 +175,21 @@ export async function saveRoute(routeData: Omit<RouteHistory, 'id' | 'created_at
 }
 
 export async function deleteRoute(id: number): Promise<void> {
+  const user = await getCurrentUser()
+  if (!user) throw new Error('No authenticated user')
+  
+  // Verificar si el usuario es admin
+  const profile = await getUserProfile(user.id)
+  const isAdmin = profile?.role === 'admin'
+  
+  // Si no es admin, verificar que la ruta le pertenezca
+  if (!isAdmin) {
+    const route = await supabase.from('route_history').select('user_id').eq('id', String(id)).single()
+    if (route.data && route.data.user_id !== user.id) {
+      throw new Error('No tienes permiso para eliminar esta ruta')
+    }
+  }
+  
   const { error } = await supabase
     .from('route_history')
     .delete()
