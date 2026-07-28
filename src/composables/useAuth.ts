@@ -49,27 +49,36 @@ export interface RouteHistory {
 
 // Auth functions
 export async function signIn(username: string, password: string) {
-  // First, we need to get the email associated with this username from user_profiles
+  // First authenticate with Supabase auth using a placeholder email format
+  // We'll use username@localhost as a workaround since we store username in metadata
+  const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+    email: `${username}@cubarouteplanner.com`,
+    password
+  })
+  
+  if (authError || !authData.user) {
+    console.error('Sign in error:', authError)
+    throw new Error('Usuario o contraseña incorrectos')
+  }
+  
+  // Then verify the user profile exists and get the role
   const { data: profile, error: profileError } = await supabase
     .from('user_profiles')
-    .select('email')
-    .eq('username', username)
+    .select('*')
+    .eq('id', authData.user.id)
     .single()
   
   if (profileError || !profile) {
     console.error('Profile lookup error:', profileError)
-    throw new Error('Usuario no encontrado')
+    await supabase.auth.signOut()
+    throw new Error('Perfil de usuario no encontrado')
   }
   
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: profile.email,
-    password
-  })
-  if (error) {
-    console.error('Sign in error:', error)
-    throw new Error('Contraseña incorrecta o usuario no válido')
+  // Return both auth data and profile
+  return {
+    ...authData,
+    profile
   }
-  return data
 }
 
 export async function signOut() {
