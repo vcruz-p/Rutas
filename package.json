@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.109.0",
+    "@supabase/supabase-js": "^2.39.0",
     "leaflet": "^1.9.4",
     "mysql2": "^3.23.2",
     "sql.js": "^1.14.1",
